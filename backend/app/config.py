@@ -1,5 +1,6 @@
-EYE_AR_CONSEC_FRAMES = 20
-PERCLOS_WINDOW = 900
-YAWN_COOLDOWN_FRAMES = 60
-DROWSY_CONFIRM_FRAMES = 15
-HEAD_DROP_FRAMES = 15
+yawn_detection_threshold = 0.4
+head_drop_detection_threshold = 0.5
+yawn_contribution = 15
+head_drop_contribution = 10
+# Other configuration parameters for fatigue detection
+# ...
