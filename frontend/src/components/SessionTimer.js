@@ -4,24 +4,18 @@ const SessionTimer = () => {
   const [seconds, setSeconds] = useState(0);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setSeconds(prev => prev + 1);
-    }, 1000);
-
-    return () => clearInterval(interval);
+    const id = setInterval(() => setSeconds(s => s + 1), 1000);
+    return () => clearInterval(id);
   }, []);
 
-  const formatTime = () => {
-    const hrs = Math.floor(seconds / 3600);
-    const mins = Math.floor((seconds % 3600) / 60);
-    const secs = seconds % 60;
-    return `${hrs}h ${mins}m ${secs}s`;
-  };
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  const pad = n => String(n).padStart(2, "0");
 
   return (
-    <div className="card">
-      <h3>Session Duration</h3>
-      <h2>{formatTime()}</h2>
+    <div className="timer-value">
+      {h > 0 && <>{pad(h)}:</>}{pad(m)}:{pad(s)}
     </div>
   );
 };

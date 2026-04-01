@@ -1,74 +1,57 @@
 import React from "react";
 import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-  ResponsiveContainer
+  AreaChart, Area, XAxis, YAxis, Tooltip,
+  CartesianGrid, ResponsiveContainer, ReferenceLine
 } from "recharts";
 
-const FatigueChart = ({ history = [] }) => {
+const CustomTooltip = ({ active, payload }) => {
+  if (!active || !payload?.length) return null;
+  const val = payload[0].value;
+  const color = val < 30 ? "#10b981" : val < 60 ? "#f59e0b" : "#ef4444";
+  return (
+    <div style={{
+      background: "#0d1b2e", border: "1px solid rgba(255,255,255,0.1)",
+      borderRadius: 8, padding: "8px 14px", fontSize: 13, color
+    }}>
+      Score: <strong>{val}</strong>
+    </div>
+  );
+};
 
-  if (!history || history.length === 0) {
+const FatigueChart = ({ history = [] }) => {
+  if (!history.length) {
     return (
-      <div
-        style={{
-          height: "320px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          opacity: 0.6
-        }}
-      >
-        Waiting for fatigue data...
+      <div className="empty-state" style={{ height: 200 }}>
+        <div className="empty-state-icon">📊</div>
+        Waiting for data...
       </div>
     );
   }
 
-  const data = history.map((value, index) => ({
-    time: index + 1,
-    score: value
-  }));
+  const data = history.map((value, i) => ({ t: i + 1, score: value }));
 
   return (
-    <div style={{ width: "100%", height: "320px" }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-          
-          <CartesianGrid stroke="#2f3b52" strokeDasharray="3 3" />
-
-          <XAxis
-            dataKey="time"
-            tick={{ fill: "#9aa4b2", fontSize: 12 }}
-          />
-
-          <YAxis
-            domain={[0, 100]}
-            tick={{ fill: "#9aa4b2", fontSize: 12 }}
-          />
-
-          <Tooltip
-            contentStyle={{
-              backgroundColor: "#1e2a3a",
-              border: "none",
-              borderRadius: "8px",
-              color: "#fff"
-            }}
-          />
-
-          <Line
-            type="monotone"
-            dataKey="score"
-            stroke="#FFD700"
-            strokeWidth={3}
-            dot={false}
-            isAnimationActive={false}
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
+    <ResponsiveContainer width="100%" height={200}>
+      <AreaChart data={data} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
+        <defs>
+          <linearGradient id="scoreGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%"  stopColor="#3b82f6" stopOpacity={0.35} />
+            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid stroke="rgba(255,255,255,0.05)" strokeDasharray="4 4" />
+        <XAxis dataKey="t" tick={{ fill: "#3d5a7a", fontSize: 11 }} tickLine={false} axisLine={false} />
+        <YAxis domain={[0, 100]} tick={{ fill: "#3d5a7a", fontSize: 11 }} tickLine={false} axisLine={false} />
+        <Tooltip content={<CustomTooltip />} />
+        <ReferenceLine y={60} stroke="rgba(239,68,68,0.3)" strokeDasharray="4 4" />
+        <ReferenceLine y={30} stroke="rgba(245,158,11,0.25)" strokeDasharray="4 4" />
+        <Area
+          type="monotone" dataKey="score"
+          stroke="#3b82f6" strokeWidth={2.5}
+          fill="url(#scoreGrad)" dot={false} isAnimationActive={false}
+        />
+      </AreaChart>
+    </ResponsiveContainer>
   );
 };
 

@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Dashboard from "./Dashboard";
 
 const CameraFeed = () => {
@@ -9,210 +10,153 @@ const CameraFeed = () => {
   const alarmRef = useRef(null);
   const alertCooldownRef = useRef(0);
 
-  const [status, setStatus] = useState("NORMAL");
+  const [status, setStatus] = useState("NO_FACE");
   const [score, setScore] = useState(0);
+  const [connected, setConnected] = useState(false);
+  const [showAlert, setShowAlert] = useState(false);
+  const navigate = useNavigate();
+
   const [history, setHistory] = useState(() => {
-    const saved = localStorage.getItem("fatigueHistory");
-    return saved ? JSON.parse(saved) : [];
+    try { return JSON.parse(localStorage.getItem("fatigueHistory")) || []; }
+    catch { return []; }
   });
 
   const [events, setEvents] = useState(() => {
-    const saved = localStorage.getItem("fatigueEvents");
-    return saved ? JSON.parse(saved) : [];
+    try { return JSON.parse(localStorage.getItem("fatigueEvents")) || []; }
+    catch { return []; }
   });
 
   useEffect(() => {
     let isMounted = true;
     const videoElement = videoRef.current;
 
-    /* ==========================
-       PREPARE ALARM
-    ========================== */
     alarmRef.current = new Audio(process.env.PUBLIC_URL + "/alarm.wav");
     alarmRef.current.preload = "auto";
     alarmRef.current.volume = 1.0;
 
-    // Unlock audio on first click
     const unlockAudio = () => {
-      alarmRef.current
-        .play()
-        .then(() => {
-          alarmRef.current.pause();
-          alarmRef.current.currentTime = 0;
-        })
-        .catch(() => {});
+      alarmRef.current.play().then(() => {
+        alarmRef.current.pause();
+        alarmRef.current.currentTime = 0;
+      }).catch(() => {});
       window.removeEventListener("click", unlockAudio);
     };
-
     window.addEventListener("click", unlockAudio);
 
-    /* ==========================
-       START CAMERA
-    ========================== */
-    const startCamera = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 640, height: 480, facingMode: "user" }
-        });
+    navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" } })
+      .then(stream => { if (videoElement) videoElement.srcObject = stream; })
+      .catch(err => console.error("Camera error:", err));
 
-        if (videoElement) {
-          videoElement.srcObject = stream;
-        }
-      } catch (err) {
-        console.error("Camera error:", err);
-      }
-    };
-
-    startCamera();
-
-    /* ==========================
-       CONNECT WEBSOCKET
-    ========================== */
     const socket = new WebSocket("ws://localhost:8000/ws");
     socketRef.current = socket;
 
     socket.onopen = () => {
-      console.log("WebSocket Connected");
-
+      if (!isMounted) return;
+      setConnected(true);
       intervalRef.current = setInterval(() => {
-        if (
-          videoRef.current &&
-          canvasRef.current &&
-          socket.readyState === WebSocket.OPEN
-        ) {
+        if (videoRef.current && canvasRef.current && socket.readyState === WebSocket.OPEN) {
           const canvas = canvasRef.current;
           const ctx = canvas.getContext("2d");
-
-          canvas.width = 640;
-          canvas.height = 480;
-
+          canvas.width = 640; canvas.height = 480;
           ctx.drawImage(videoRef.current, 0, 0, 640, 480);
-          const frame = canvas.toDataURL("image/jpeg", 0.6);
-          socket.send(frame);
+          socket.send(canvas.toDataURL("image/jpeg", 0.6));
         }
       }, 150);
     };
 
     socket.onmessage = (event) => {
       if (!isMounted) return;
-
       const data = JSON.parse(event.data);
-
       const newScore = data.fatigue_score || 0;
       const newStatus = data.status || "NORMAL";
 
       setStatus(newStatus);
       setScore(newScore);
 
-      // Save score history
-      setHistory((prev) => {
+      setHistory(prev => {
         const updated = [...prev, newScore].slice(-50);
         localStorage.setItem("fatigueHistory", JSON.stringify(updated));
         return updated;
       });
 
-      /* ==========================
-         DROWSY DETECTION LOGIC
-      ========================== */
       if (newStatus === "DROWSY") {
         const now = Date.now();
-
-        // Cooldown 8 seconds
         if (now - alertCooldownRef.current > 8000) {
           alertCooldownRef.current = now;
+          alarmRef.current?.play().catch(() => {});
 
-          // Play alarm
-          if (alarmRef.current) {
-            alarmRef.current.currentTime = 0;
-            alarmRef.current.play().catch(() => {});
-          }
+          setShowAlert(true);
+          setTimeout(() => setShowAlert(false), 4000);
 
-          // Save detection event
-          const newEvent = {
-            time: new Date().toLocaleTimeString(),
-            message: "Drowsy Detected"
-          };
-
-          setEvents((prev) => {
-            const updatedEvents = [newEvent, ...prev].slice(0, 50);
-            localStorage.setItem(
-              "fatigueEvents",
-              JSON.stringify(updatedEvents)
-            );
-            return updatedEvents;
+          const newEvent = { time: new Date().toLocaleTimeString(), message: "Drowsy Detected" };
+          setEvents(prev => {
+            const updated = [newEvent, ...prev].slice(0, 50);
+            localStorage.setItem("fatigueEvents", JSON.stringify(updated));
+            return updated;
           });
         }
       }
     };
 
-    socket.onerror = (err) => {
-      console.warn("WebSocket error:", err);
-    };
+    socket.onerror = () => setConnected(false);
+    socket.onclose = () => { if (isMounted) setConnected(false); };
 
-    socket.onclose = () => {
-      console.log("WebSocket Closed");
-    };
-
-    /* ==========================
-       CLEANUP
-    ========================== */
     return () => {
       isMounted = false;
-
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-      }
-
-      if (socketRef.current) {
-        if (
-          socketRef.current.readyState === WebSocket.OPEN ||
-          socketRef.current.readyState === WebSocket.CONNECTING
-        ) {
-          socketRef.current.close();
-        }
-      }
-
-      if (videoElement && videoElement.srcObject) {
-        videoElement.srcObject
-          .getTracks()
-          .forEach((track) => track.stop());
-      }
+      clearInterval(intervalRef.current);
+      if (socketRef.current?.readyState <= 1) socketRef.current.close();
+      videoElement?.srcObject?.getTracks().forEach(t => t.stop());
     };
   }, []);
 
   return (
-    <div className="app-container">
-      <header className="app-header">
-        <h2>Driver Fatigue Monitoring</h2>
+    <>
+      {/* NAVBAR */}
+      <nav className="navbar">
+        <div className="navbar-brand">
+          <div className="navbar-icon">🚗</div>
+          <div>
+            <div className="navbar-title">FatigueGuard</div>
+            <div className="navbar-subtitle">Driver Safety System</div>
+          </div>
+        </div>
+        <div className="navbar-actions">
+          <div className={`conn-badge ${connected ? "connected" : "disconnected"}`}>
+            <span className="dot" />
+            {connected ? "Live" : "Offline"}
+          </div>
+          <button className="btn btn-primary" onClick={() => navigate("/analytics")}>
+            Analytics →
+          </button>
+        </div>
+      </nav>
 
-        <button
-          className="analytics-btn"
-          onClick={() => (window.location.href = "/analytics")}
-        >
-          View Analytics →
-        </button>
-      </header>
+      {/* DROWSY ALERT BANNER */}
+      {showAlert && (
+        <div className="alert-banner">
+          ⚠️ DROWSINESS DETECTED — Please pull over safely!
+        </div>
+      )}
 
-      <div className="layout-grid">
-        <div className="camera-card">
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            className="video-feed"
-          />
-          <canvas ref={canvasRef} style={{ display: "none" }} />
+      {/* MAIN LAYOUT */}
+      <div className="monitoring-layout">
+        {/* CAMERA PANEL */}
+        <div className="camera-panel">
+          <div className="camera-panel-header">
+            <span className="camera-panel-title">Live Camera Feed</span>
+          </div>
+          <div className="camera-video-wrapper">
+            <video ref={videoRef} autoPlay playsInline muted className="video-feed" />
+            <canvas ref={canvasRef} style={{ display: "none" }} />
+            <div className="video-overlay" />
+            <div className={`status-overlay-badge ${status}`}>{status.replace("_", " ")}</div>
+          </div>
         </div>
 
-        <Dashboard
-          status={status}
-          score={score}
-          history={history}
-          events={events}
-        />
+        {/* DASHBOARD */}
+        <Dashboard status={status} score={score} history={history} events={events} />
       </div>
-    </div>
+    </>
   );
 };
 

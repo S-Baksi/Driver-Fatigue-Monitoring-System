@@ -3,26 +3,23 @@ import { CircularProgressbar, buildStyles } from "react-circular-progressbar";
 import "react-circular-progressbar/dist/styles.css";
 
 const FatigueGauge = ({ score }) => {
-
-  const getColor = () => {
-    if (score < 30) return "#22c55e";
-    if (score < 60) return "#facc15";
-    return "#ef4444";
-  };
+  const color =
+    score < 30 ? "#10b981" :
+    score < 60 ? "#f59e0b" :
+                 "#ef4444";
 
   return (
-    <div style={{ width: 200, margin: "0 auto" }}>
-      <CircularProgressbar
-        value={score}
-        text={`${Math.round(score)}`}
-        styles={buildStyles({
-          pathColor: getColor(),
-          textColor: "#ffffff",
-          trailColor: "#1e293b",
-        })}
-      />
-      <h3 style={{ textAlign: "center", marginTop: 10 }}>Fatigue Score</h3>
-    </div>
+    <CircularProgressbar
+      value={score}
+      text={`${Math.round(score)}`}
+      styles={buildStyles({
+        pathColor: color,
+        textColor: "#f0f6ff",
+        trailColor: "rgba(255,255,255,0.06)",
+        textSize: "26px",
+        pathTransitionDuration: 0.4,
+      })}
+    />
   );
 };
 
