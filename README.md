@@ -1,4 +1,6 @@
-# Driver Fatigue Monitoring System
+# 🚀 Real-time Driver Fatigue Monitoring System using AI and Full-Stack Architecture
+
+This project detects driver drowsiness using computer vision and provides live monitoring via a dashboard.
 
 A real-time driver fatigue detection system using facial landmark analysis, with a FastAPI backend and React frontend.
 
@@ -64,3 +66,8 @@ Fatigue detection thresholds can be tuned in `backend/app/config.py`:
 | `EYE_AR_CONSEC_FRAMES` | 15 | Consecutive frames to trigger eye closure alert |
 | `YAWN_DETECTION_THRESHOLD` | 0.4 | Mouth aspect ratio threshold for yawn |
 | `HEAD_DROP_DETECTION_THRESHOLD` | 0.5 | Head pitch threshold for head drop |
+
+
+## Demo
+
+🎬 Video Demo: https://youtu.be/tz0du9sfm7w
